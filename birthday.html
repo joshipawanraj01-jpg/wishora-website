@@ -1506,6 +1506,12 @@ Q7DkA0UU+iI+0VvEk4i0ZNPg3RK3yuR3GK5Kzey0We5uds8tzCwSE5AUZzkmiiuepuOSRka3fNcylVXY
 const PRE=/*PRE*/null;
 const SRC='<!doctype html>'+document.documentElement.outerHTML;
 const $=id=>document.getElementById(id),el=t=>document.createElement(t),L={en:0,ne:1,hi:2};
+const SB_URL='https://aausdbhetbapcwxgsirw.supabase.co';
+const SB_KEY='sb_publishable_BfaP0a8JZvRuAIvWv7OsUA_2z7crlHP';
+const SB_HEADERS={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};
+async function uploadWishFile(path,dataUrl,contentType){const r=await fetch(dataUrl);const blob=await r.blob();const res=await fetch(SB_URL+'/storage/v1/object/wishora-media/'+path,{method:'POST',headers:{...SB_HEADERS,'Content-Type':contentType,'x-upsert':'true'},body:blob});if(!res.ok)throw new Error('Media upload failed ('+res.status+')');return path}
+async function createRemoteWish(){const d=data();if(!d.n.trim())throw new Error('Please enter the recipient name.');if(!d.m.trim())throw new Error('Please write a message first.');const id=crypto.randomUUID(),photoPaths=[];for(let i=0;i<photos.length;i++){const p=photos[i];const path=id+'/photo-'+(i+1)+'.jpg';await uploadWishFile(path,p.src,'image/jpeg');photoPaths.push({path,cap:p.cap||''});}let musicPath=null;if(song){const mime=(song.match(/^data:([^;,]+)/)||[])[1]||'audio/mpeg';const ext=mime.includes('wav')?'wav':mime.includes('mp4')?'m4a':'mp3';musicPath=id+'/music.'+ext;await uploadWishFile(musicPath,song,mime)}const row={id,recipient_name:d.n,message:d.m,photo_path:JSON.stringify(photoPaths),music_path:musicPath,age:d.a,cake_on:d.c,relation:d.w,photo_style:d.s,language:d.l};const res=await fetch(SB_URL+'/rest/v1/wishora_wishes',{method:'POST',headers:{...SB_HEADERS,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)});if(!res.ok){const msg=await res.text();throw new Error('Could not save wish: '+msg)}return location.origin+location.pathname.replace(/birthday\.html$/,'wish.html')+'?id='+id}
+async function loadRemoteWish(id){const res=await fetch(SB_URL+'/rest/v1/wishora_wishes?id=eq.'+encodeURIComponent(id)+'&select=*',{headers:SB_HEADERS});if(!res.ok)throw new Error('Could not load this surprise.');const rows=await res.json();if(!rows.length)throw new Error('Surprise not found.');const r=rows[0];let ph=[];try{ph=JSON.parse(r.photo_path||'[]')}catch{};const photos=await Promise.all(ph.map(async p=>{const u=SB_URL+'/storage/v1/object/wishora-media/'+p.path;const x=await fetch(u,{headers:SB_HEADERS});if(!x.ok)throw new Error('Could not load a photo.');return {src:URL.createObjectURL(await x.blob()),cap:p.cap||''}}));let sg='';if(r.music_path){const x=await fetch(SB_URL+'/storage/v1/object/wishora-media/'+r.music_path,{headers:SB_HEADERS});if(x.ok){const b=await x.blob();sg=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(fr.result);fr.readAsDataURL(b)})}}return {d:{w:r.relation||'rand',n:r.recipient_name||'',m:r.message||'',a:r.age||'',c:r.cake_on!==false,s:r.photo_style||'mix',l:r.language||'en'},ph:photos,sg}}
 const D={
 hello:['नमस्ते 🙏 From Nepal 🇳🇵','नमस्ते 🙏 नेपालबाट 🇳🇵','नमस्ते 🙏 नेपाल से 🇳🇵'],
 tag:['A surprise they will never forget','कहिल्यै नबिर्सने सरप्राइज','कभी न भूलने वाला सरप्राइज'],
@@ -1518,7 +1524,7 @@ photos:['Add up to 8 photos 📸','८ वटासम्म फोटो थप
 cap:['Words for this photo (optional)','यो फोटोको लागि केही शब्द','इस फ़ोटो के लिए कुछ शब्द'],
 go:['See the surprise 🎁','सरप्राइज हेर्नुहोस् 🎁','सरप्राइज देखें 🎁'],
 link:['Share surprise link 🔗','लिंक सेयर गर्नुहोस् 🔗','लिंक शेयर करें 🔗'],
-note:['Photos and song are not included in the link.','फोटो र गीत लिंकमा जाँदैनन्।','फ़ोटो और गाना लिंक में नहीं जाते।'],
+note:['Your photos and song will be included in the shared surprise.','फोटो र गीत पनि सेयर हुनेछन्।','फ़ोटो और गाना भी शेयर होंगे।'],
 save:['Save with photos ⬇️','फोटोसहित सेभ गर्नुहोस् ⬇️','फ़ोटो के साथ सेव करें ⬇️'],
 tap:['A surprise for you! Tap the gift','तिम्रो लागि सरप्राइज! उपहार थिच','तुम्हारे लिए सरप्राइज! तोहफ़ा दबाओ'],
 cut:['Swipe the cake to cut it 🔪','काट्न केकमाथि औँला तान 🔪','काटने के लिए केक पर उँगली फेरो 🔪'],
@@ -1652,7 +1658,7 @@ $('go').onclick=()=>show(data(),photos,song);
 $('again').onclick=()=>show(cur.d,cur.ph,cur.sg);
 $('songIn').onchange=e=>{const f=e.target.files[0];song='';if(!f)return;if(f.size>8e6){e.target.value='';return}const r=new FileReader();r.onload=()=>song=r.result;r.readAsDataURL(f)};
 $('close').onclick=()=>{stop();$('show').hidden=true;document.body.style.overflow='';clearInterval(timer)};
-$('link').onclick=async()=>{const u=location.href.split('#')[0]+'#s='+enc(data());try{if(navigator.share)await navigator.share({url:u});else{await navigator.clipboard.writeText(u);$('link').textContent='✓ Copied'}}catch(e){if(e.name!='AbortError')prompt('Link',u)}};
+$('link').onclick=async()=>{const b=$('link');b.disabled=true;b.textContent='Saving surprise…';try{const u=await createRemoteWish();if(navigator.share)await navigator.share({title:'A WISHORA surprise for you 🎁',text:'Open your special birthday surprise!',url:u});else{await navigator.clipboard.writeText(u);b.textContent='✓ Link copied'} }catch(e){alert(e.message||'Could not create the link. Please try again.');b.textContent=t('link')}finally{b.disabled=false;if(b.textContent==='Saving surprise…')b.textContent=t('link')}};
 $('save').onclick=()=>{const j=JSON.stringify({d:data(),ph:photos,song}).replace(/</g,'\\u003c'),b=new Blob([SRC.replace('/*PRE*/null',()=>j)],{type:'text/html'}),name='wishora-surprise.html';if(window.claude){if(dl)dl.save({filename:name,data:b}).catch(()=>{})}else{const a=el('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}};
 $('lang').onchange=()=>{lang();preview()};
 function pick(s){return s=='mix'?['polaroid','heart','neon','gold','flower','dhaka','film','circle','tape','rainbow','spark'][Math.random()*11|0]:s=='ring'?'neon':s}
@@ -1673,7 +1679,7 @@ $('style').onchange=preview;preview();
 $('show').style.setProperty('--bg',`linear-gradient(#0d0926dd,#1b0f45ee),url("${$('hero').src}")`);
 if(window.claude){$('link').hidden=$('linknote').hidden=$('save').hidden=true;if(claude.use)claude.use('downloads').then(x=>{dl=x;$('save').hidden=!x})}
 lang();
-if(PRE)show(PRE.d,PRE.ph,PRE.song);else if(location.hash.startsWith('#s='))try{show(dec(location.hash.slice(3)),[])}catch{}
+const remoteId=new URLSearchParams(location.search).get('id');if(remoteId){$('main')?.setAttribute('hidden','');document.querySelector('main').hidden=true;document.title='Your WISHORA Surprise';loadRemoteWish(remoteId).then(x=>show(x.d,x.ph,x.sg)).catch(e=>{document.querySelector('main').hidden=false;alert(e.message)})}else if(PRE)show(PRE.d,PRE.ph,PRE.song);else if(location.hash.startsWith('#s='))try{show(dec(location.hash.slice(3)),[])}catch{}
 </script>
 </body>
 </html>
